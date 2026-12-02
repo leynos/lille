@@ -2,6 +2,7 @@
 name = "lille"
 version = "0.1.0"
 edition = "2021"
+publish = false
 description = "A realtime strategy game"
 build = "build.rs"
 
