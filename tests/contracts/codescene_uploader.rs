@@ -1,6 +1,6 @@
 //! Contracts over the `CodeScene` uploader's deprecated checksum inputs.
 //!
-//! At [`COVERAGE_ACTIONS_SHA`] the shared uploader's committed
+//! Since shared-actions `a5765019` the shared uploader's committed
 //! `cli-manifest.json` is the trust anchor for the `cs-coverage` archive, and
 //! the action *rejects* a non-empty `installer-checksum` with a hard failure
 //! rather than ignoring it. Both of this repository's callers passed
@@ -10,8 +10,8 @@
 //!
 //! Four concerns are asserted, each in its own test so a failure names the
 //! defect rather than a bundle: no workflow passes the input, none references
-//! the variable that fed it, every uploader reference resolves to the approved
-//! commit, and the dispatch workflow that refreshed the variable is gone.
+//! the variable that fed it, every uploader reference names a full commit
+//! SHA, and the dispatch workflow that refreshed the variable is gone.
 //!
 //! Each test asserts over a collection it first checks for content. A contract
 //! that ranges over an empty collection is satisfied by deleting the thing it
@@ -21,7 +21,7 @@ use camino::Utf8Path;
 use rstest::rstest;
 
 use crate::workflow_assertions::workflows;
-use crate::workflow_estate::{Workflow, COVERAGE_ACTIONS_SHA, WORKFLOW_DIR};
+use crate::workflow_estate::{is_pinned_to_commit, Workflow, WORKFLOW_DIR};
 use crate::workflow_loader::all_steps;
 use crate::workflow_texts::repository_workflow_texts;
 
@@ -73,8 +73,8 @@ fn no_workflow_passes_the_deprecated_installer_checksum() {
     let offenders = workflows_containing(DEPRECATED_INPUT);
     assert!(
         offenders.is_empty(),
-        "{DEPRECATED_INPUT} is deprecated and rejected outright by the uploader at \
-         {COVERAGE_ACTIONS_SHA}; remove it from {offenders:?}"
+        "{DEPRECATED_INPUT} is deprecated and rejected outright by the uploader; remove it from \
+         {offenders:?}"
     );
 }
 
@@ -89,31 +89,27 @@ fn no_workflow_references_the_deprecated_checksum_variable() {
 }
 
 #[rstest]
-fn every_uploader_reference_is_pinned_to_the_approved_commit(workflows: Vec<Workflow>) {
+fn every_uploader_reference_is_pinned_to_a_full_commit(workflows: Vec<Workflow>) {
     let references: Vec<(String, String, String)> = all_steps(&workflows)
         .into_iter()
         .filter(|(_, _, step)| step.uses.starts_with(UPLOADER))
         .map(|(file, job, step)| (file, job, step.uses))
         .collect();
-    // The pin rule below is an allowlist, not a floor: SHAs cannot be ordered
-    // from a checkout. Naming the approved commit keeps it hermetic and fails
-    // closed on any other value, including a tag or a branch name. Asserting
-    // the set is non-empty first is what stops deletion from satisfying it.
+    // Asserting the set is non-empty first is what stops deletion from
+    // satisfying the pin rule.
     assert!(
         !references.is_empty(),
         "no upload-codescene-coverage reference was found, so the pin rule below would pass \
          vacuously; this repository uploads coverage from main and checks it on pull requests"
     );
-    let expected = format!("{UPLOADER}@{COVERAGE_ACTIONS_SHA}");
     let wrong: Vec<String> = references
         .into_iter()
-        .filter(|(_, _, uses)| *uses != expected)
+        .filter(|(_, _, uses)| !is_pinned_to_commit(uses))
         .map(|(file, job, uses)| format!("{file}:{job}: {uses}"))
         .collect();
     assert!(
         wrong.is_empty(),
-        "every upload-codescene-coverage reference must pin \
-         {COVERAGE_ACTIONS_SHA}: {wrong:?}"
+        "every upload-codescene-coverage reference must pin a full commit SHA: {wrong:?}"
     );
 }
 

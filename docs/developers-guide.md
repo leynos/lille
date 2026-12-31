@@ -620,40 +620,22 @@ to run, not that it must always run.
 No tool is compiled from source. `whitaker-installer` is installed by
 `leynos/shared-actions/.github/actions/install-whitaker`, which downloads the
 pinned prebuilt release archive and verifies it against a digest pinned inside
-the action, then runs the installer to place the Whitaker Dylint suite. Every
-`leynos/shared-actions` reference pins a reviewed commit by value. The default
-is `SHARED_ACTIONS_SHA` in `tests/support/workflow_estate.rs`; an action whose
-reviewed revision differs is named in `SHARED_ACTION_PIN_EXCEPTIONS`, and
-`required_shared_action_sha` resolves each reference to the commit it must
-carry, matching the action by its own name so a lookalike is held to the
-default. The rule is that no reference floats, not that every action moves
-together.
+the action, then runs the installer to place the Whitaker Dylint suite. The
+workflow passes `installer-version: '0.2.12'`, which keeps Whitaker's verified
+Clippy snapshot, and `supply_chain.rs` asserts it.
 
-`install-yaml-lint`, which puts yamllint and actionlint on the path for
-`make lint`, is held to `INSTALL_YAML_LINT_SHA`, currently
-`a108423efa7fb83565089449f2647d34286a48a4`, the commit concordat's
-`yaml-lint-baseline` rule adopts for the estate.
-
-The other exceptions are `install-whitaker`, `setup-rust`, the three coverage
-actions and the delayed pull-request comment workflow. `install-whitaker` is
-held to `WHITAKER_ACTION_SHA`, currently
-`0eabb6bc07148981de5da395e30cd78d83f5c7c2` (shared-actions #673). It advances
-independently of the estate default because the concordat QG-002 rule accepts
-any shared-actions commit at or after `6dea5677` (#522) that leaves the action
-directory content-identical to it, so repinning it to the estate default would
-break QG-002. The workflow passes `installer-version: '0.2.12'`, which keeps
-Whitaker's verified Clippy snapshot, and `supply_chain.rs` asserts it. The
-coverage actions, `generate-coverage` and `upload-codescene-coverage`, share
-`COVERAGE_ACTIONS_SHA`, currently `f84a7def5646a6fc7ba77c1f486906f66a0fed96`,
-so that they carry one commit (the shared CV-005 contract holds this as
-`coverage.selection-parity`). At that revision the uploader verifies the
-`cs-coverage` archive against its committed `cli-manifest.json` and rejects a
-non-empty `installer-checksum` outright, so
-`tests/contracts/codescene_uploader.rs` refuses that input and the
-`CODESCENE_CLI_SHA256` variable that fed it in any workflow, even in a comment,
-requires every uploader reference to carry the approved commit, and requires the
-`get-codescene-sha` refresh dispatch to stay deleted under either workflow
-extension.
+Every `leynos/shared-actions` reference pins a full commit SHA, which
+`tests/contracts/supply_chain.rs` checks. Which commit it names is Dependabot's
+to move; the lower bounds to respect are recorded beside `is_pinned_to_commit`
+in `tests/support/workflow_estate.rs`. The coverage actions,
+`generate-coverage` and `upload-codescene-coverage`, must carry one commit (the
+shared CV-005 contract holds this as `coverage.selection-parity`). Since
+shared-actions `a5765019` the uploader verifies the `cs-coverage` archive
+against its committed `cli-manifest.json` and rejects a non-empty
+`installer-checksum` outright, so `tests/contracts/codescene_uploader.rs`
+refuses that input and the `CODESCENE_CLI_SHA256` variable that fed it in any
+workflow, even in a comment, and requires the `get-codescene-sha` refresh
+dispatch to stay deleted under either workflow extension.
 
 sccache is not installed by this repository: `setup-rust` owns it (see
 [The compiler cache](#the-compiler-cache)).
@@ -697,8 +679,7 @@ the action does not fail the job: it clears `RUSTC_WRAPPER`, so Cargo compiles
 uncached, and makes the fallback visible as a warning annotation titled
 `sccache-fallback`, a `sccache: FALLBACK (cache disabled for this job)` line in
 the job summary and the `sccache-status` output (`fallback`, or `started`).
-That behaviour is shared-actions #546, and it is the reason both jobs pin
-`setup-rust` at `6cec89ba` rather than the estate-wide commit.
+That behaviour is shared-actions #546, so a `setup-rust` pin must include it.
 
 Each job's call carries three inputs and one id:
 
