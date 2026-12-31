@@ -22,84 +22,18 @@ pub const WORKFLOW_DIR: &str = ".github/workflows";
 /// Commit that every `actions/cache` reference must pin (v6.1.0).
 pub const CACHE_ACTION_SHA: &str = "55cc8345863c7cc4c66a329aec7e433d2d1c52a9";
 
-/// Commit that a `leynos/shared-actions` reference must pin by default.
-pub const SHARED_ACTIONS_SHA: &str = "c5a54701c8603a0fa756a6b34c49bc2af75a6c11";
-
-/// Commit the coverage actions must pin, both of them.
+/// Whether a `uses:` coordinate ends in a full 40-digit commit SHA.
 ///
-/// The coverage actions moved ahead of the rest of the estate on their own
-/// schedule, and `generate-coverage` and the `CodeScene` uploader must carry
-/// one commit so the baseline the ratchet writes and the report `CodeScene`
-/// reads come from one revision (the shared CV-005 contract holds this as
-/// `coverage.selection-parity`). At this revision the uploader's committed
-/// `cli-manifest.json` is the trust anchor for the `cs-coverage` archive, and
-/// the action rejects the deprecated `installer-checksum` input outright, so a
-/// caller that still passes it fails rather than silently ignoring a checksum
-/// nobody checks.
-pub const COVERAGE_ACTIONS_SHA: &str = "f84a7def5646a6fc7ba77c1f486906f66a0fed96";
-
-/// Commit `install-whitaker` must pin.
-///
-/// It is a shared-actions commit at or after `6dea5677` (#522) that leaves the
-/// action directory content-identical to it, which is the set the concordat
-/// QG-002 rule accepts. This one is #673, the merge that follows #672 making the
-/// action default to installer 0.2.12. It sits apart from [`SHARED_ACTIONS_SHA`]
-/// because the action moved on its own, ahead of the estate default.
-pub const WHITAKER_ACTION_SHA: &str = "0eabb6bc07148981de5da395e30cd78d83f5c7c2";
-
-/// Commit `setup-rust` must pin.
-///
-/// `setup-rust` owns the compiler cache here, and only this revision (shared-actions
-/// #546) gives the sccache server its 60 s startup timeout and lets a server that
-/// will not start fall back to an uncached build instead of failing the job. It
-/// moved ahead of the rest of the estate for that reason.
-pub const SETUP_RUST_SHA: &str = "6cec89bac47a21cf756d68d638a9a510998e57f8";
-
-/// Commit the reusable delayed PR comment workflow must pin.
-///
-/// This is the shared-actions merge of #706, which validates the delay and
-/// posts the comment without interpolating inputs into shell. The workflow only
-/// sleeps and posts, so it moves on its own rather than with the estate pin.
-pub const DELAYED_PR_COMMENT_SHA: &str = "8091b7cb5f9bab2d4a76ced2e749fd4c1bccdb02";
-
-/// Commit `install-yaml-lint` must pin.
-///
-/// The action arrived in shared-actions #618, after the estate default, so it
-/// takes a commit of its own: the one concordat's `yaml-lint-baseline` rule
-/// tells every repository to adopt.
-pub const INSTALL_YAML_LINT_SHA: &str = "a108423efa7fb83565089449f2647d34286a48a4";
-
-/// Shared actions whose reviewed revision is not [`SHARED_ACTIONS_SHA`].
-///
-/// The estate's rule is that no reference floats, not that every action
-/// moves together. Holding them all to one constant made the rule easy to
-/// state and impossible to satisfy the moment one action had to move alone,
-/// which is how a deliberate repin turns into a repository-wide repin
-/// nobody asked for. Each exception is named here with the action it
-/// governs, so a reference is still held to a reviewed commit by value and
-/// a new exception has to be added deliberately.
-pub const SHARED_ACTION_PIN_EXCEPTIONS: [(&str, &str); 7] = [
-    ("install-whitaker", WHITAKER_ACTION_SHA),
-    ("install-yaml-lint", INSTALL_YAML_LINT_SHA),
-    ("setup-rust", SETUP_RUST_SHA),
-    ("generate-coverage", COVERAGE_ACTIONS_SHA),
-    ("upload-codescene-coverage", COVERAGE_ACTIONS_SHA),
-    ("publish-coverage-baseline", COVERAGE_ACTIONS_SHA),
-    ("delayed-pr-comment.yml", DELAYED_PR_COMMENT_SHA),
-];
-
-/// Return the commit a `leynos/shared-actions` reference must pin.
-///
-/// `uses` is the whole `owner/repo/.github/actions/<name>@<ref>` coordinate.
-/// An action with no exception takes [`SHARED_ACTIONS_SHA`].
+/// Every `leynos/shared-actions` reference must; which commit it names is
+/// Dependabot's to move. Lower bounds worth knowing when reviewing a bump:
+/// `setup-rust` needs shared-actions #546 (compiler-cache fallback), the
+/// uploader rejects `installer-checksum` from `a5765019`, and
+/// `install-whitaker` needs `6dea5677` (#522).
 #[must_use]
-pub fn required_shared_action_sha(uses: &str) -> &'static str {
-    let path = uses.split('@').next().unwrap_or(uses);
-    let name = path.rsplit('/').next().unwrap_or(path);
-    SHARED_ACTION_PIN_EXCEPTIONS
-        .iter()
-        .find(|(action, _)| *action == name)
-        .map_or(SHARED_ACTIONS_SHA, |(_, sha)| *sha)
+pub fn is_pinned_to_commit(uses: &str) -> bool {
+    uses.rsplit_once('@').is_some_and(|(_, revision)| {
+        revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_hexdigit())
+    })
 }
 
 /// Runner label used by this repository's Ubicloud build and test jobs.
