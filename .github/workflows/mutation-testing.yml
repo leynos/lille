@@ -9,8 +9,6 @@ name: Mutation testing
   schedule:
     - cron: "43 4 * * *"  # Daily, 04:43 UTC
   workflow_dispatch:
-  push:  # temporary: registers the workflow so it can be dispatched here
-    branches: [jm5-mutation-caller]
 
 # Default the token to no scopes; each job opts in explicitly.
 permissions: {}
@@ -30,7 +28,7 @@ jobs:
       paths: "build_support/src/,src/,test_utils/src/"
       extra-args: "--all-features --workspace"
       install-mold: "true"
-      shard-count: 12
+      shard-count: 4
 
   # Raise an issue when a scheduled run fails, and comment on it while it stays
   # open. Only failed runs join the concurrency group, so that a passing run
