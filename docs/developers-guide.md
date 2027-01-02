@@ -566,7 +566,8 @@ Dependabot branch would flip the runner:
 ```yaml
 runs-on: >-
   ${{ (github.event.pull_request.head.repo.fork
-  || github.event.pull_request.user.login == 'dependabot[bot]')
+  || github.event.pull_request.user.login == 'dependabot[bot]'
+  || vars.UBICLOUD_RUNNERS == 'off')
   && 'ubuntu-latest' || 'ubicloud-standard-4' }}
 ```
 
@@ -574,11 +575,12 @@ Without the arm the job never starts on a fork's pull request, and a required
 check that never reports presents as a pull request waiting rather than as a
 placement fault.
 
-The three `coverage-main.yml` jobs name their runner outright. They run on push
-events, so a fork's pull request cannot reach them, and a fallback arm there
-would be a branch nothing ever takes: one more expression to keep correct, with
-no case that exercises it. The contract asserts that absence as well as the two
-arms, so the expression does not spread by imitation.
+Setting the repository variable `UBICLOUD_RUNNERS` to `off` sends every job
+that would otherwise run on Ubicloud to a GitHub-hosted runner. Unset it, or
+give it any other value, to use Ubicloud. `coverage-baseline` and
+`coverage-warmup` read the same variable without the fork arm, because no pull
+request reaches them. Concordat's `ubicloud-runner-toggle` rule reads the
+expressions.
 
 Keep the continuation at the same indent as the first line. A more-indented
 line inside a folded scalar keeps its break, so the expression arrives with a
@@ -599,11 +601,6 @@ rule, not an accident: delayed comments, metadata lookups, label handling, and
 release orchestration are API-bound, so paid runner capacity buys them nothing
 and their queue time is already short. `dependabot-automerge.yml` calls a
 reusable workflow, which chooses its own runner.
-`non_build_jobs_stay_on_hosted_ubuntu_runners` reads it as an exact label: the
-job's own label must be `ubuntu-latest`, so `ubuntu-24.04` is reported as well
-as Windows, macOS and any paid label. Whether a label belongs to the hosted
-Ubuntu family is a separate question, `Job::stays_on_hosted_ubuntu`, which this
-rule does not ask.
 
 Every one of these rules is a statement about a job that runs. None of them
 reads whether it does, so a build lane carrying `if: false`, or
@@ -621,8 +618,7 @@ No tool is compiled from source. `whitaker-installer` is installed by
 `leynos/shared-actions/.github/actions/install-whitaker`, which downloads the
 pinned prebuilt release archive and verifies it against a digest pinned inside
 the action, then runs the installer to place the Whitaker Dylint suite. The
-workflow passes `installer-version: '0.2.12'`, which keeps Whitaker's verified
-Clippy snapshot, and `supply_chain.rs` asserts it.
+workflow leaves the installer version to the action's default.
 
 Every `leynos/shared-actions` reference pins a full commit SHA, which
 `tests/contracts/supply_chain.rs` checks. Which commit it names is Dependabot's
@@ -686,9 +682,10 @@ Each job's call carries three inputs and one id:
 - `cache-provider: github`, because the action is the sole owner of
   `~/.cargo/registry` and `~/.cargo/git` for the job;
 - `expect-cache`, chosen by where the job runs. `build-test` has a fork arm on a
-  GitHub-hosted runner, so it takes `any`. `coverage-warmup` runs only on
-  Ubicloud and takes `ubicloud`, which fails the job if the proxy is missing.
-  `coverage-upload` sets neither, because it runs with sccache off;
+  GitHub-hosted runner, so it takes `any`. `coverage-warmup` takes `ubicloud`,
+  which fails the job if the proxy is missing, and `any` while
+  `UBICLOUD_RUNNERS` is `off`. `coverage-upload` sets neither, because it runs
+  with sccache off;
 - `use-sccache` left at its default of `true`, except on `coverage-upload`,
   which sets it to `false`: a hosted runner can only reach GitHub's cache
   service, which throttles sccache's writes and which no Ubicloud lane reads,
@@ -894,8 +891,8 @@ split by the question each asks.
 | `actionlint_registry.rs` | Does the registry compare with the labels in use? An exact label, a trailing `*` glob, a label no entry covers and an entry that covers no label, with no file read.                                                                                                                     |
 | `coverage_split.rs`      | Does main coverage hand off correctly? The baseline publisher sits on the smallest Ubicloud runner with a bounded timeout, the hosted job saves no baseline and names the artefact the publisher reads, and the warm-up compiles the lane's build without running it.                    |
 | `supply_chain.rs`        | What will the estate execute? Pinned cache and shared-action references, no source-built tools, prebuilt Whitaker, and the `setup-rust` revision that owns the compiler cache.                                                                                                           |
-| `placement.rs`           | What does it cost, and who owns each cache? Runner placement and labels, bounded timeouts, one owner per cached path, an installer before the first use of what it installs, a single test execution per build job, the uv cache key.                                                    |
-| `fork_fallback.rs`       | Can a fork's pull request start the lane it reaches? The pull-request lane falls back to `ubuntu-latest` for forks through the one prescribed expression, lanes no fork reaches name their runner outright, and no `runs-on` declaration carries a line break.                           |
+| `placement.rs`           | What does it cost, and who owns each cache? Bounded timeouts, one owner per cached path, an installer before the first use of what it installs, a single test execution per build job, the uv cache key.                                                                                 |
+| `fork_fallback.rs`       | Does every `runs-on` declaration arrive on one line?                                                                                                                                                                                                                                     |
 | `execution_control.rs`   | Do the readers of `if` and `continue-on-error` tell a constant from a condition that depends on the event, at job and step scope? The rule that consumes them lives in `placement.rs`; these drive the readers with shapes the workflows do not contain.                                 |
 | `codescene_uploader.rs`  | Does the coverage uploader carry its approved commit and none of the inputs it now rejects? No `installer-checksum`, no `CODESCENE_CLI_SHA256`, and no checksum-refresh dispatch in either extension.                                                                                    |
 | `compiler_cache.rs`      | Is sccache actually working? `setup-rust` owns it with the inputs and id the report reads, no hand-rolled wrapper, export, install or start survives beside it, it precedes the build and the report follows, and the resource sampler with its report.                                  |

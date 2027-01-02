@@ -36,22 +36,11 @@ pub fn is_pinned_to_commit(uses: &str) -> bool {
     })
 }
 
-/// Runner label used by this repository's Ubicloud build and test jobs.
-pub const UBICLOUD_LABEL: &str = "ubicloud-standard-4";
-
-/// The one GitHub-hosted label every job that is not a build may use.
-///
-/// The developers' guide names this label rather than the family: an API-bound
-/// job on `ubuntu-24.04` is not wrong about hosting, but it has pinned an image
-/// nobody decided to pin, and the fleet then drifts one job at a time.
-pub const HOSTED_UBUNTU_LABEL: &str = "ubuntu-latest";
-
 /// Publisher whose composite actions this repository is allowed to call.
 pub const SHARED_ACTIONS_OWNER: &str = "leynos/shared-actions";
 
 /// Jobs that build or test the crate. Each owns the compiler cache and its
-/// resource shape; where it runs is [`job_runner_label`]'s question, because
-/// the main-branch measurement runs on a hosted runner and the rest on Ubicloud.
+/// resource shape.
 pub const BUILD_JOB_IDS: [&str; 3] = ["build-test", "coverage-upload", "coverage-warmup"];
 
 /// Build jobs that sample memory and disk, and report the peaks. The warm-up
@@ -62,25 +51,12 @@ pub const SAMPLED_JOB_IDS: [&str; 2] = ["build-test", "coverage-upload"];
 /// runner, where compute is free, and saves no cache the Ubicloud lanes read.
 pub const HOSTED_COVERAGE_JOB_ID: &str = "coverage-upload";
 
-/// The runner image the hosted coverage job pins.
-pub const HOSTED_COVERAGE_LABEL: &str = "ubuntu-24.04";
-
 /// The job that checks and saves the ratchet baseline on the Ubicloud cache
 /// store the pull-request lanes read. It compiles nothing.
 pub const BASELINE_JOB_ID: &str = "coverage-baseline";
 
 /// The smallest Ubicloud size, which is all the baseline job needs.
 pub const BASELINE_LABEL: &str = "ubicloud-standard-2";
-
-/// The runner label a build job must name for this repository's own branches.
-#[must_use]
-pub fn job_runner_label(id: &str) -> &'static str {
-    if id == HOSTED_COVERAGE_JOB_ID {
-        HOSTED_COVERAGE_LABEL
-    } else {
-        UBICLOUD_LABEL
-    }
-}
 
 /// Failure encountered while reading or parsing the workflow estate.
 #[derive(Debug)]
