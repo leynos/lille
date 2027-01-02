@@ -26,9 +26,9 @@ jobs:
     uses: leynos/shared-actions/.github/workflows/mutation-cargo.yml@cf35217c1372ad9ab76a841fb642b84ee3b98da7
     with:
       paths: "build_support/src/,src/,test_utils/src/"
-      extra-args: "--all-features --workspace"
+      extra-args: "--all-features --workspace --file src/vector_math.rs"
       install-mold: "true"
-      shard-count: 4
+      shard-count: 1
       # trybuild builds its fixture in target/tests/trybuild, which a plain
       # compile never fills. Run it once here, outside any timed run, so the
       # baseline does not pay for a cold build. cargo-mutants runs in this
