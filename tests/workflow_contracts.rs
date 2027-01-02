@@ -12,7 +12,7 @@
 //! coverage job, the baseline publisher and the warm-up,
 //! `supply_chain` for what the estate will execute,
 //! `placement` for what it costs and who owns each cache, `fork_fallback` for
-//! whether a fork's pull request can start the lane it reaches,
+//! the single-line form of a `runs-on` declaration,
 //! `execution_control` for whether a scope can run and fail, `compiler_cache`
 //! for the sccache wiring and the resource sampling, `sampler_reading` for the cases that hold the
 //! `shell_reading` support module to what a shell would actually run,

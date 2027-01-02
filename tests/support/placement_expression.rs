@@ -9,9 +9,10 @@
 //! as the expression shape, which is a grammar with its own cases and its own
 //! reasons for refusing what it refuses.
 //!
-//! The guard is either one field reference, or exactly the fork-or-Dependabot
-//! condition the pull-request lane writes. Dependabot's pull requests take the
-//! hosted arm because hosted minutes cost nothing on a public repository; the
+//! The guard is one field reference, the runner switch alone, or exactly the
+//! condition the pull-request lane writes. Setting the repository variable
+//! `UBICLOUD_RUNNERS` to `off` takes the hosted arm. Dependabot's pull requests
+//! take it too, because hosted minutes cost nothing on a public repository; the
 //! pull request's author is tested, not `github.actor`, which is whoever
 //! triggered the run.
 //!
@@ -29,7 +30,11 @@
 
 /// The exact condition under which a pull request takes the hosted arm.
 const HOSTED_GUARD: &str = "(github.event.pull_request.head.repo.fork \
-     || github.event.pull_request.user.login == 'dependabot[bot]')";
+     || github.event.pull_request.user.login == 'dependabot[bot]' \
+     || vars.UBICLOUD_RUNNERS == 'off')";
+
+/// The condition of a lane no pull request reaches: the runner switch alone.
+const SWITCH_GUARD: &str = "vars.UBICLOUD_RUNNERS == 'off'";
 
 /// Returns the text inside `${{` and `}}`, or `None` when it is not wrapped.
 ///
@@ -98,7 +103,7 @@ pub fn read(text: &str) -> Option<(String, [String; 2])> {
     let body = expression_body(text)?;
     let (guard, arms) = body.split_once("&&")?;
     let (fork, owned) = arms.split_once("||")?;
-    if !is_context_path(guard) && guard.trim() != HOSTED_GUARD {
+    if !is_context_path(guard) && ![HOSTED_GUARD, SWITCH_GUARD].contains(&guard.trim()) {
         return None;
     }
     Some((

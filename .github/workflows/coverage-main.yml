@@ -213,7 +213,7 @@ jobs:
   # `coverage-upload` passed, so a failed run never advances the baseline.
   coverage-baseline:
     needs: coverage-upload
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.UBICLOUD_RUNNERS == 'off' && 'ubuntu-latest' || 'ubicloud-standard-2' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -228,7 +228,7 @@ jobs:
   # writer of the Ubicloud compiler cache, on the lane's own runner shape, and
   # depends on nothing: a failing test is no reason to leave the cache cold.
   coverage-warmup:
-    runs-on: ubicloud-standard-4
+    runs-on: ${{ vars.UBICLOUD_RUNNERS == 'off' && 'ubuntu-latest' || 'ubicloud-standard-4' }}
     timeout-minutes: 120
     permissions:
       contents: read
@@ -247,7 +247,7 @@ jobs:
         with:
           install-mold: 'true'
           cache-provider: github
-          expect-cache: ubicloud
+          expect-cache: ${{ vars.UBICLOUD_RUNNERS == 'off' && 'any' || 'ubicloud' }}
       - name: Compile the instrumented tests
         env:
           # The same RUSTFLAGS as the lane's coverage step, so the compiler

@@ -16,12 +16,15 @@ use crate::workflow_estate::{Workflow, BUILD_JOB_IDS, HOSTED_COVERAGE_JOB_ID, SA
 /// The `expect-cache` each build job must declare. `build-test` has a fork
 /// arm on a GitHub-hosted runner, so it takes whichever backend the runner
 /// offers; `coverage-upload` runs only on a hosted runner with sccache off, so
-/// its entry is never read; `coverage-warmup` runs only on Ubicloud and must
-/// get its proxy.
+/// its entry is never read; `coverage-warmup` runs on Ubicloud and must get its
+/// proxy, unless `UBICLOUD_RUNNERS` is `off` and sends it to a hosted runner.
 const EXPECTED_CACHE: [(&str, &str); 3] = [
     ("build-test", "any"),
     ("coverage-upload", "unused"),
-    ("coverage-warmup", "ubicloud"),
+    (
+        "coverage-warmup",
+        "${{ vars.UBICLOUD_RUNNERS == 'off' && 'any' || 'ubicloud' }}",
+    ),
 ];
 
 /// The id the report step reads `setup-rust`'s outputs through.
