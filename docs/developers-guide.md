@@ -1172,7 +1172,7 @@ it, and none at all.
 
 [shared-actions-coverage]: https://github.com/leynos/shared-actions/blob/main/.github/actions/generate-coverage/README.md
 
-## Mutation testing
+### Mutation testing
 
 `.github/workflows/mutation-testing.yml` runs cargo-mutants daily over what
 changed, and over everything when started by hand, through the shared
