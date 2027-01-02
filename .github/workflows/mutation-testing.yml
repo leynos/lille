@@ -30,7 +30,7 @@ jobs:
       paths: "build_support/src/,src/,test_utils/src/"
       extra-args: "--all-features --workspace"
       install-mold: "true"
-      shard-count: 4
+      shard-count: 12
 
   # Raise an issue when a scheduled run fails, and comment on it while it stays
   # open. Only failed runs join the concurrency group, so that a passing run
