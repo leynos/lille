@@ -31,12 +31,14 @@ jobs:
       shard-count: 4
       # trybuild builds its fixture in target/tests/trybuild, which a plain
       # compile never fills. Run it once here, outside any timed run, so the
-      # baseline does not pay for a cold build. cargo-mutants runs in this
-      # checkout with RUSTFLAGS plus --cap-lints=warn, so match both, or Cargo
-      # rebuilds everything.
+      # baseline does not pay for a cold build. Match cargo-mutants exactly,
+      # or Cargo rebuilds: it tests one package at a time, and passes the
+      # flags in CARGO_ENCODED_RUSTFLAGS, which trybuild's nested build
+      # inherits (trybuild drops RUSTFLAGS).
       setup-commands: |
-        RUSTFLAGS="${RUSTFLAGS:-} --cap-lints=warn" \
-          cargo test --workspace --all-features --test compile_pass
+        flags="${RUSTFLAGS:+$RUSTFLAGS }--cap-lints=warn"
+        CARGO_ENCODED_RUSTFLAGS="$(printf '%s' "$flags" | tr ' ' '\037')" \
+          cargo test --package lille --all-features --test compile_pass
 
   # Raise an issue when a scheduled run fails, and comment on it while it stays
   # open. Only failed runs join the concurrency group, so that a passing run
