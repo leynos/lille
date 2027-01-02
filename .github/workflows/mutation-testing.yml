@@ -1,0 +1,62 @@
+---
+name: Mutation testing
+
+# Thin caller of the shared mutation-testing reusable workflow; caller guide:
+# leynos/shared-actions docs/mutation-cargo-workflow.md. Scheduled runs mutate
+# only what changed in the last day; a manual run mutates everything. The
+# results are informational and gate nothing.
+'on':
+  schedule:
+    - cron: "43 4 * * *"  # Daily, 04:43 UTC
+  workflow_dispatch:
+
+# Default the token to no scopes; each job opts in explicitly.
+permissions: {}
+
+# A newer run never cancels one already running; runs wait their turn per ref.
+concurrency:
+  group: mutation-testing-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    permissions:
+      contents: read
+      id-token: write  # OIDC workflow-source resolution
+    uses: leynos/shared-actions/.github/workflows/mutation-cargo.yml@cf35217c1372ad9ab76a841fb642b84ee3b98da7
+    with:
+      paths: "build_support/src/,src/,test_utils/src/"
+      extra-args: "--all-features --workspace"
+      install-mold: "true"
+      shard-count: 4
+      # trybuild builds its fixture in target/tests/trybuild, which a plain
+      # compile never fills. Run it once here, outside any timed run, so the
+      # baseline does not pay for a cold build. Match cargo-mutants exactly,
+      # or Cargo rebuilds: it tests one package at a time, and passes the
+      # flags in CARGO_ENCODED_RUSTFLAGS, which trybuild's nested build
+      # inherits (trybuild drops RUSTFLAGS).
+      setup-commands: |
+        flags="${RUSTFLAGS:+$RUSTFLAGS }--cap-lints=warn"
+        CARGO_ENCODED_RUSTFLAGS="$(printf '%s' "$flags" | tr ' ' '\037')" \
+          cargo test --package lille --all-features --test compile_pass
+
+  # Raise an issue when a scheduled run fails, and comment on it while it stays
+  # open. Only failed runs join the concurrency group, so that a passing run
+  # cannot displace the only report.
+  report-failure:
+    needs: [mutation]
+    if: >-
+      ${{ always() && github.event_name == 'schedule'
+      && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    concurrency:
+      group: report-failure-mutation-testing
+      cancel-in-progress: false
+    steps:
+      - uses: leynos/shared-actions/.github/actions/report-scheduled-failure@cf35217c1372ad9ab76a841fb642b84ee3b98da7
+        with:
+          lane: mutation-testing
+          needs: ${{ toJSON(needs) }}
